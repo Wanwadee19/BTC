@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ออม NOW Tracker - Full Ledger</title>
+    <style>
+        :root {
+            --hsh-green: #008a45;
+            --hsh-red: #f44336;
+            --dark-bg: #121212;
+            --card-bg: #1e1e1e;
+            --primary-blue: #005a92;
+            --text-gray: #888;
+        }
+
+        body { font-family: 'Segoe UI', sans-serif; background-color: var(--dark-bg); color: white; margin: 0; padding: 15px; display: flex; justify-content: center; }
+        .container { width: 100%; max-width: 500px; }
+        
+        .header { position: relative; display: flex; justify-content: center; align-items: center; min-height: 40px; margin-bottom: 20px; }
+        .header h1 { margin: 0; font-size: 1.5rem; color: #ffffff; }
+        .btn-logout { position: absolute; right: 0; background: none; border: 1px solid #444; color: #888; padding: 5px 10px; border-radius: 8px; cursor: pointer; font-size: 0.8rem; }
+
+        .nav-links { display: flex; gap: 10px; margin-bottom: 20px; }
+        .nav-btn { flex: 1; padding: 10px; border: 1px solid #444; background: #222; color: white; border-radius: 10px; cursor: pointer; text-decoration: none; text-align: center; font-size: 0.9rem; }
+        .nav-btn.active { border-color: var(--primary-blue); color: var(--primary-blue); }
+
+        .summary-card { background: linear-gradient(135deg, #1e3a8a, #005a92); border-radius: 20px; padding: 25px; margin-bottom: 20px; text-align: center; box-shadow: 0 10px 20px rgba(0,0,0,0.3); }
+        .summary-card .total-weight { font-size: 2.8rem; font-weight: bold; margin: 5px 0; display: block; }
+        .pnl-badge { font-size: 1.2rem; font-weight: bold; margin-top: 10px; padding: 5px 15px; border-radius: 50px; display: inline-block; background: rgba(0,0,0,0.2); }
+
+        .section-card { background: var(--card-bg); border-radius: 20px; padding: 20px; margin-bottom: 20px; border: 1px solid #333; }
+        
+        /* Tab System */
+        .tab-container { display: flex; background: #2a2a2a; border-radius: 12px; padding: 5px; margin-bottom: 15px; }
+        .tab-btn { flex: 1; padding: 10px; border: none; background: none; color: #888; cursor: pointer; border-radius: 10px; font-weight: bold; }
+        .tab-btn.active { background: var(--primary-blue); color: white; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        label { display: block; font-size: 0.8rem; color: var(--text-gray); margin-bottom: 5px; margin-top: 10px; }
+        input { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #444; background: #2a2a2a; color: #00ff00; box-sizing: border-box; font-size: 1rem; outline: none; }
+        
+        .btn-action { width: 100%; padding: 15px; color: white; border: none; border-radius: 12px; font-weight: bold; cursor: pointer; font-size: 1rem; margin-top: 20px; }
+
+        table { width: 100%; border-collapse: collapse; font-size: 0.75rem; white-space: nowrap; }
+        th { text-align: left; color: #666; padding: 10px 5px; border-bottom: 1px solid #333; }
+        td { padding: 12px 5px; border-bottom: 1px solid #252525; }
+        .up { color: #4ade80; font-weight: bold; }
+        .down { color: #ff8080; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h1>ออม NOW</h1>
+        <button onclick="logout()" class="btn-logout">Logout</button>
+    </div>
+
+    <div class="nav-links">
+        <a href="index.html" class="nav-btn">Bitcoin (BTC)</a>
+        <a href="gold.html" class="nav-btn active">ทองคำ (GOLD)</a>
+    </div>
+
+    <div class="summary-card">
+        <span style="font-size:0.85rem; opacity:0.8;">ทองคงเหลือ (กรัม)</span>
+        <span class="total-weight" id="sum-weight">0.0000</span>
+        <div id="pnl-display" class="pnl-badge">กำไร/ขาดทุน: ฿0</div>
+        <div style="margin-top:15px; font-size:0.85rem; opacity:0.8;">
+            ทุนคงเหลือ: <span id="sum-cash">฿0</span> | มูลค่าปัจจุบัน: <span id="current-val">฿0</span>
+        </div>
+    </div>
+
+    <div class="section-card" style="border: 1px solid var(--primary-blue); padding: 15px;">
+        <label style="margin-top:0;">กรอกราคารับซื้อปัจจุบัน </label>
+        <input type="number" id="manual-price" oninput="renderGold()" >
+    </div>
+
+    <div class="section-card">
+        <div class="tab-container">
+            <button class="tab-btn active" onclick="switchTab('buy-form', this)">บันทึกการซื้อ</button>
+            <button class="tab-btn" onclick="switchTab('sell-form', this)">บันทึกการขาย</button>
+        </div>
+
+        <div id="buy-form" class="tab-content active">
+            <label>วันที่ซื้อ</label>
+            <input type="date" id="buy-date">
+            <label>เงินที่จ่าย (บาท)</label>
+            <input type="number" id="buy-thb" placeholder="ระบุยอดเงิน THB">
+            <label>น้ำหนักที่ได้รับ (กรัม)</label>
+            <input type="number" id="buy-weight" step="any" placeholder="0.0000">
+            <button class="btn-action" style="background: var(--hsh-green);" onclick="saveData('buy')">ยืนยันการซื้อ</button>
+        </div>
+
+        <div id="sell-form" class="tab-content">
+            <label>วันที่ขาย</label>
+            <input type="date" id="sell-date">
+            <label>เงินที่ได้รับ (บาท)</label>
+            <input type="number" id="sell-thb" placeholder="ระบุยอดเงินที่ขายได้">
+            <label>น้ำหนักที่ขาย (กรัม)</label>
+            <input type="number" id="sell-weight" step="any" placeholder="0.0000">
+            <button class="btn-action" style="background: var(--hsh-red);" onclick="saveData('sell')">ยืนยันการขาย</button>
+        </div>
+    </div>
+
+    <div class="section-card">
+        <h3>📜 ประวัติรายการ</h3>
+        <div style="overflow-x: auto;">
+            <table>
+                <thead>
+                    <tr><th>วันที่</th><th>ประเภท</th><th>เงิน (฿)</th><th>กรัม</th><th>ลบ</th></tr>
+                </thead>
+                <tbody id="g-history"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/9.1.3/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.1.3/firebase-database-compat.js"></script>
+
+<script>
+    if (sessionStorage.getItem("isLoggedIn") !== "true") { window.location.href = "login.html"; }
+    const firebaseConfig = { databaseURL: "https://my-btc-portfolio-default-rtdb.europe-west1.firebasedatabase.app/" };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    let goldLogs = [];
+
+    function switchTab(id, btn) {
+        document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        btn.classList.add('active');
+    }
+
+    db.ref("gold_portfolio").on("value", (snapshot) => {
+        const data = snapshot.val();
+        goldLogs = data ? Object.keys(data).map(key => ({ id: key, ...data[key] })) : [];
+        renderGold();
+    });
+
+    function renderGold() {
+        const historyBody = document.getElementById('g-history');
+        const manualPrice = parseFloat(document.getElementById('manual-price').value) || 0;
+        const pricePerGram = manualPrice / 15.244; 
+
+        historyBody.innerHTML = "";
+        let totalW = 0, totalC = 0;
+
+        goldLogs.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+        goldLogs.forEach(log => {
+            const isBuy = log.type === 'buy' || !log.type;
+            if (isBuy) {
+                totalW += log.weight;
+                totalC += log.thb;
+            } else {
+                totalW -= log.weight;
+                totalC -= (log.weight * (totalC / (totalW + log.weight || 1)));
+            }
+
+            const d = new Date(log.date);
+            const dateStr = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth()+1).padStart(2, '0')}/${String(d.getFullYear()).slice(-2)}`;
+
+            historyBody.innerHTML += `
+                <tr>
+                    <td>${dateStr}</td>
+                    <td style="color:${isBuy ? 'var(--hsh-green)' : 'var(--hsh-red)'}">${isBuy ? 'ซื้อ' : 'ขาย'}</td>
+                    <td>${log.thb.toLocaleString()}</td>
+                    <td style="font-weight:bold">${log.weight.toFixed(4)}</td>
+                    <td style="text-align: center;"><span onclick="deleteLog('${log.id}')" style="color:red;cursor:pointer;">✕</span></td>
+                </tr>`;
+        });
+
+        const currentVal = totalW * pricePerGram;
+        const totalPnl = currentVal - totalC;
+
+        document.getElementById('sum-weight').innerText = totalW.toFixed(4);
+        document.getElementById('sum-cash').innerText = `฿${Math.max(0, Math.round(totalC)).toLocaleString()}`;
+        document.getElementById('current-val').innerText = `฿${Math.round(currentVal).toLocaleString()}`;
+        
+        const pnlBadge = document.getElementById('pnl-display');
+        pnlBadge.innerText = `กำไร/ขาดทุน: ${totalPnl >= 0 ? '+' : ''}฿${Math.round(totalPnl).toLocaleString()}`;
+        pnlBadge.style.color = totalPnl >= 0 ? '#4ade80' : '#ff8080';
+    }
+
+    function saveData(type) {
+        const date = document.getElementById(type + '-date').value;
+        const thb = parseFloat(document.getElementById(type + '-thb').value);
+        const weight = parseFloat(document.getElementById(type + '-weight').value);
+        if(!date || isNaN(thb) || isNaN(weight)) return alert("กรุณากรอกข้อมูลให้ครบ");
+
+        db.ref("gold_portfolio").push({ date, thb, weight, type });
+        document.getElementById(type + '-thb').value = "";
+        document.getElementById(type + '-weight').value = "";
+        alert("บันทึกสำเร็จ!");
+    }
+
+    function deleteLog(id) { if(confirm("ลบรายการนี้?")) db.ref("gold_portfolio/" + id).remove(); }
+    function logout() { sessionStorage.removeItem("isLoggedIn"); window.location.href = "login.html"; }
+
+    document.getElementById('buy-date').valueAsDate = new Date();
+    document.getElementById('sell-date').valueAsDate = new Date();
+</script>
+</body>
+</html>
