@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BTC Secure - Login</title>
+    <style>
+        :root {
+            --orange-main: #f7931a;
+            --orange-gradient: linear-gradient(135deg, #f7931a 0%, #d67900 100%);
+        }
+
+        /* รีเซ็ตพื้นหลังให้เต็มจอ 100% */
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #050505;
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+        }
+
+        /* Canvas สำหรับวาดเส้นโครงข่าย */
+        #blockchain-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        #page-login {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 10; /* ให้อยู่เหนือเส้น */
+            background: radial-gradient(circle at center, rgba(61, 37, 0, 0.3) 0%, transparent 70%);
+        }
+
+        .login-card {
+            background: rgba(20, 20, 20, 0.8);
+            backdrop-filter: blur(15px);
+            padding: 3rem;
+            border-radius: 28px;
+            border: 1px solid rgba(247, 147, 26, 0.2);
+            box-shadow: 0 0 50px rgba(0,0,0,1);
+            width: 70%;
+            max-width: 380px;
+            text-align: center;
+            transition: transform 0.3s ease;
+        }
+
+        .login-card:hover {
+            border-color: rgba(247, 147, 26, 0.4);
+        }
+
+        .login-card h2 {
+            font-size: 2.6rem;
+            margin-bottom: 2rem;
+            background: var(--orange-gradient);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            font-weight: 800;
+            letter-spacing: -1px;
+        }
+
+        .input-group {
+            margin-bottom: 1.5rem;
+            text-align: left;
+        }
+
+        .login-card input {
+            width: 100%;
+            padding: 15px;
+            background: rgba(10, 10, 10, 0.8);
+            border: 1px solid #333;
+            border-radius: 14px;
+            color: white;
+            font-size: 1rem;
+            box-sizing: border-box;
+            outline: none;
+            transition: all 0.3s ease;
+        }
+
+        .login-card input:focus {
+            border-color: var(--orange-main);
+            box-shadow: 0 0 15px rgba(247, 147, 26, 0.2);
+        }
+
+        .btn-login {
+            width: 100%;
+            padding: 16px;
+            background: var(--orange-gradient);
+            border: none;
+            border-radius: 14px;
+            color: #000;
+            font-weight: bold;
+            font-size: 1.1rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .btn-login:hover {
+            transform: scale(1.02);
+            box-shadow: 0 8px 25px rgba(247, 147, 26, 0.4);
+        }
+
+        #error-msg {
+            color: #ff5e5e;
+            margin-top: 15px;
+            font-size: 0.9rem;
+            display: none;
+            font-weight: 500;
+        }
+
+        /* อนิเมชั่นสั่นเมื่อรหัสผิด */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            75% { transform: translateX(10px); }
+        }
+      
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-8px); }
+            75% { transform: translateX(8px); }
+        }
+    
+       @media (max-width: 480px) {
+            .login-card {
+                padding: 2rem 1.5rem;
+                border-radius: 20px;
+            }
+            .login-card h2 { font-size: 2rem; }
+            .login-card input { font-size: 16px; padding: 12px; }
+            .btn-login { padding: 14px; font-size: 1rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="blockchain-canvas"></canvas>
+
+    <div id="page-login">
+        <div class="login-card">
+            <img src="https://cryptologos.cc/logos/bitcoin-btc-logo.png" width="70" alt="Bitcoin" style="margin-bottom: 15px;">
+            <h2>Login</h2>
+            
+            <div class="input-group">
+                <input type="text" id="user" placeholder="Username" autocomplete="off">
+            </div>
+            <div class="input-group">
+                <input type="password" id="pass" placeholder="Password">
+            </div>
+            
+            <button class="btn-login" onclick="handleLogin()">เข้าสู่ระบบ</button>
+            <p id="error-msg">ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง</p>
+        </div>
+    </div>
+
+    <script>
+        // --- ระบบ Background Particles ---
+        const canvas = document.getElementById('blockchain-canvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+        const mouse = { x: null, y: null, radius: 150 };
+
+        window.addEventListener('mousemove', (e) => {
+            mouse.x = e.x;
+            mouse.y = e.y;
+        });
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        class Particle {
+            constructor() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height;
+                this.size = Math.random() * 2 + 1;
+                this.vx = (Math.random() - 0.5) * 1;
+                this.vy = (Math.random() - 0.5) * 1;
+            }
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                if (this.x < 0 || this.x > canvas.width) this.vx *= -1;
+                if (this.y < 0 || this.y > canvas.height) this.vy *= -1;
+
+                // การตอบสนองต่อเมาส์
+                let dx = mouse.x - this.x;
+                let dy = mouse.y - this.y;
+                let distance = Math.sqrt(dx*dx + dy*dy);
+                if (distance < mouse.radius) {
+                    if (mouse.x < this.x && this.x < canvas.width - this.size * 10) this.x += 2;
+                    if (mouse.x > this.x && this.x > this.size * 10) this.x -= 2;
+                    if (mouse.y < this.y && this.y < canvas.height - this.size * 10) this.y += 2;
+                    if (mouse.y > this.y && this.y > this.size * 10) this.y -= 2;
+                }
+            }
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fillStyle = '#f7931a';
+                ctx.fill();
+            }
+        }
+
+        function init() {
+            particles = [];
+            let numberOfParticles = (canvas.height * canvas.width) / 9000;
+            for (let i = 0; i < numberOfParticles; i++) {
+                particles.push(new Particle());
+            }
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            for (let i = 0; i < particles.length; i++) {
+                particles[i].update();
+                particles[i].draw();
+                
+                for (let j = i; j < particles.length; j++) {
+                    let dx = particles[i].x - particles[j].x;
+                    let dy = particles[i].y - particles[j].y;
+                    let distance = Math.sqrt(dx*dx + dy*dy);
+                    if (distance < 120) {
+                        ctx.beginPath();
+                        ctx.strokeStyle = `rgba(247, 147, 26, ${1 - distance/120})`;
+                        ctx.lineWidth = 0.5;
+                        ctx.moveTo(particles[i].x, particles[i].y);
+                        ctx.lineTo(particles[j].x, particles[j].y);
+                        ctx.stroke();
+                    }
+                }
+            }
+            requestAnimationFrame(animate);
+        }
+
+        // --- ระบบ Login ---
+        function handleLogin() {
+            const u = document.getElementById('user').value;
+            const p = document.getElementById('pass').value;
+            
+            if (u === "chompoo" && p === "1234") {
+                sessionStorage.setItem("isLoggedIn", "true");
+                window.location.href = "index.html";
+            } else {
+                document.getElementById('error-msg').style.display = 'block';
+                const card = document.querySelector('.login-card');
+                card.style.animation = "shake 0.5s ease";
+                setTimeout(() => card.style.animation = "", 500);
+            }
+        }
+
+        init();
+        animate();
+    </script>
+</body>
+</html>

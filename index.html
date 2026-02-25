@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bitcoin Tracker - Real-time & Dashboard</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #121212;
+            color: white;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start; 
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            background-color: #1e1e1e;
+            padding: 2rem;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            width: 100%;
+            max-width: 550px;
+            text-align: center;
+            border: 1px solid #333;
+            box-sizing: border-box;
+        }
+
+        h1 { color: #f7931a; margin-bottom: 5px; font-size: 1.5rem; }
+
+        #live-clock { font-size: 1.1rem; color: #aaa; margin-bottom: 5px; font-weight: bold; }
+        #last-update { font-size: 0.8rem; color: #666; margin-bottom: 20px; }
+
+        .price-section {
+            font-size: 2rem;
+            font-weight: bold;
+            margin: 10px 0;
+            padding: 20px;
+            background: linear-gradient(145deg, #252525, #1a1a1a);
+            border-radius: 12px;
+            box-shadow: inset 0 2px 5px rgba(0,0,0,0.5);
+        }
+
+        .calc-section, .dashboard-section {
+            margin-top: 25px;
+            text-align: left;
+        }
+
+        h3 { border-bottom: 1px solid #333; padding-bottom: 10px; color: #f7931a; margin-bottom: 15px; font-size: 1.1rem; }
+        label { font-size: 0.9rem; color: #888; display: block; margin-top: 10px; }
+
+        input {
+            width: 100%;
+            padding: 12px;
+            margin-top: 8px;
+            border-radius: 8px;
+            border: 1px solid #444;
+            background: #2a2a2a;
+            color: #00ff00;
+            font-size: 1.1rem;
+            box-sizing: border-box;
+            outline: none;
+        }
+
+        .btn-save {
+            width: 100%;
+            padding: 12px;
+            background-color: #f7931a;
+            color: black;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            margin-top: 15px;
+            cursor: pointer;
+            font-size: 1rem;
+        }
+
+        .summary-cards {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 10px;
+            margin: 20px 0;
+        }
+
+        .card-item {
+            background: #252525;
+            padding: 10px;
+            border-radius: 10px;
+            text-align: center;
+            border-bottom: 2px solid #444;
+        }
+
+        .card-item span { font-size: 0.7rem; color: #888; }
+        .card-item div { font-size: 0.9rem; font-weight: bold; margin-top: 5px; }
+
+        .table-responsive {
+            width: 100%;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+            font-size: 0.75rem;
+            white-space: nowrap;
+        }
+
+        th { text-align: left; color: #666; border-bottom: 1px solid #333; padding: 8px 4px; }
+        td { padding: 8px 4px; border-bottom: 1px solid #252525; }
+
+        .up { color: #4caf50; font-weight: bold; }
+        .down { color: #f44336; font-weight: bold; }
+        .btn-del { color: #ff4444; cursor: pointer; font-size: 0.7rem; padding: 4px; }
+
+        @media (max-width: 480px) {
+            .summary-cards { grid-template-columns: 1fr; gap: 10px; }
+            .card-item { display: flex; justify-content: space-between; align-items: center; padding: 12px; text-align: left; }
+            .card-item div { margin-top: 0; font-size: 0.95rem; }
+            .card-item span { font-size: 0.75rem; }
+            table { font-size: 0.7rem; }
+            th, td { padding: 8px 2px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Bitcoin</h1>
+        <div id="live-clock">กำลังโหลดเวลา...</div>
+        <div id="last-update">Update: -</div>
+
+        <div class="price-section">
+            <span id="btc-price">Loading...</span>
+        </div>
+
+        <div class="calc-section">
+            <h3>คำนวณการลงทุน</h3>
+            <div class="input-group">
+                <label>เงินลงทุน (บาท):</label>
+                <input type="number" id="invest-amount" placeholder="ระบุจำนวนเงิน THB" oninput="calculate()">
+            </div>
+            <div class="result-box" style="background: #252525; padding: 15px; border-radius: 10px; margin-top:15px; text-align: left;">
+                <p style="margin: 5px 0; font-size: 0.9rem;">ได้ประมาณ: <strong id="btc-received" style="color:#f7931a">0.00000000</strong> BTC</p>
+                <p style="margin: 5px 0; font-size: 0.8rem;">24ชม. ที่ผ่านมา: <span id="price-change">0%</span></p>
+            </div>
+        </div>
+
+        <div class="dashboard-section">
+            <h3>บันทึกประวัติ</h3>
+            <label>วันที่ซื้อ:</label>
+            <input type="date" id="log-date">
+            
+            <label>เงินที่จ่ายจริง (บาท):</label>
+            <input type="number" id="log-thb" placeholder="ระบุยอดเงิน THB" oninput="autoCalcBTC()">
+            
+            <label>จำนวน BTC ที่ได้รับ :</label>
+            <input type="number" id="log-btc" step="any" placeholder="รอการคำนวณ...">
+            
+            <button class="btn-save" onclick="saveLog()">บันทึกเข้าพอร์ต</button>
+
+            <div class="summary-cards">
+                <div class="card-item">
+                    <span>ต้นทุนรวม</span>
+                    <div id="total-thb">฿0</div>
+                </div>
+                <div class="card-item">
+                    <span>มูลค่าปัจจุบัน</span>
+                    <div id="total-current-val">฿0</div>
+                </div>
+                <div class="card-item" id="overall-pl-card">
+                    <span>กำไร/ขาดทุน</span>
+                    <div id="total-pl">฿0</div>
+                </div>
+            </div>
+
+            <h3>สรุปรายเดือน (จำนวนเหรียญสะสม)</h3>
+            <div class="table-responsive">
+                <table id="monthly-table">
+                    <thead>
+                        <tr>
+                            <th>เดือน/ปี</th>
+                            <th>ทุนรวม (฿)</th>
+                            <th>เหรียญรวม (BTC)</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+
+            <h3>ประวัติการซื้อรายรายการ</h3>
+            <div class="table-responsive">
+                <table id="history-table">
+                    <thead>
+                        <tr>
+                            <th>วันที่</th>
+                            <th>ทุน (฿)</th>
+                            <th>BTC</th>
+                            <th>กำไร/ขาดทุน</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentBTCPrice = 0;
+        let myLogs = JSON.parse(localStorage.getItem('btc_pnl_history')) || [];
+
+        function updateClock() {
+            const now = new Date();
+            const day = String(now.getDate()).padStart(2, '0');
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const year = String(now.getFullYear()).slice(-2);
+            const timeString = now.toLocaleTimeString('th-TH');
+
+            document.getElementById('live-clock').innerText = `${day}/${month}/${year} ${timeString}`;
+            renderDashboard();
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        async function fetchBTCPrice() {
+            try {
+                const response = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=thb&include_24hr_change=true');
+                const data = await response.json();
+                currentBTCPrice = data.bitcoin.thb;
+                const change24h = data.bitcoin.thb_24h_change;
+
+                document.getElementById('btc-price').innerText = `฿${currentBTCPrice.toLocaleString()}`;
+                
+                const now = new Date();
+                const updateTimeString = now.toLocaleTimeString('th-TH');
+                document.getElementById('last-update').innerText = `อัปเดตราคาสดเมื่อ: ${updateTimeString}`;
+
+                const changeEl = document.getElementById('price-change');
+                changeEl.innerText = `${change24h >= 0 ? '▲ +' : '▼ '}${change24h.toFixed(2)}%`;
+                changeEl.className = change24h >= 0 ? 'up' : 'down';
+
+                calculate();
+                renderDashboard();
+            } catch (error) { 
+                console.error('Error:', error);
+                document.getElementById('btc-price').innerText = "กำลังเชื่อมต่อ...";
+            }
+        }
+
+        // ฟังก์ชันคำนวณในส่วนจำลองการลงทุน (ด้านบน)
+        function calculate() {
+            const amount = document.getElementById('invest-amount').value;
+            const res = document.getElementById('btc-received');
+            if (amount > 0 && currentBTCPrice > 0) {
+                res.innerText = (amount / currentBTCPrice).toFixed(8);
+            } else { res.innerText = '0.00000000'; }
+        }
+
+        // ฟังก์ชันคำนวณเหรียญอัตโนมัติเมื่อพิมพ์เงินบาทในส่วนบันทึก (ด้านล่าง)
+        function autoCalcBTC() {
+            const thb = document.getElementById('log-thb').value;
+            const btcField = document.getElementById('log-btc');
+            if (thb > 0 && currentBTCPrice > 0) {
+                // คำนวณเหรียญตามราคาตลาดปัจจุบัน
+                btcField.value = (thb / currentBTCPrice).toFixed(8);
+            } else {
+                btcField.value = "";
+            }
+        }
+
+        function saveLog() {
+            const dateInput = document.getElementById('log-date').value;
+            const thb = parseFloat(document.getElementById('log-thb').value);
+            const btc = parseFloat(document.getElementById('log-btc').value);
+            if (!dateInput || isNaN(thb) || isNaN(btc)) return alert("กรุณากรอกข้อมูลให้ครบ");
+
+            myLogs.push({ id: Date.now(), date: dateInput, thb, btc });
+            localStorage.setItem('btc_pnl_history', JSON.stringify(myLogs));
+            document.getElementById('log-thb').value = "";
+            document.getElementById('log-btc').value = "";
+            renderDashboard();
+        }
+
+        function deleteLog(id) {
+            if(confirm("ต้องการลบประวัตินี้ใช่ไหม?")) {
+                myLogs = myLogs.filter(log => log.id !== id);
+                localStorage.setItem('btc_pnl_history', JSON.stringify(myLogs));
+                renderDashboard();
+            }
+        }
+
+        function renderDashboard() {
+            const historyBody = document.querySelector('#history-table tbody');
+            const monthlyBody = document.querySelector('#monthly-table tbody');
+            if (!historyBody || !monthlyBody) return;
+
+            historyBody.innerHTML = "";
+            monthlyBody.innerHTML = "";
+            
+            let totalInvested = 0;
+            let totalBTC = 0;
+            let monthlyData = {};
+
+            myLogs.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+            myLogs.forEach(log => {
+                totalInvested += log.thb;
+                totalBTC += log.btc;
+
+                const currentVal = log.btc * currentBTCPrice;
+                const pnl = currentVal - log.thb;
+
+                const d = new Date(log.date);
+                const day = String(d.getDate()).padStart(2, '0');
+                const month = String(d.getMonth() + 1).padStart(2, '0');
+                const year = String(d.getFullYear()).slice(-2);
+                const shortDate = `${day}/${month}/${year}`;
+
+                const mKey = d.toLocaleDateString('th-TH', { month: 'short', year: 'numeric' });
+                if (!monthlyData[mKey]) monthlyData[mKey] = { thb: 0, btc: 0 };
+                monthlyData[mKey].thb += log.thb;
+                monthlyData[mKey].btc += log.btc;
+
+                historyBody.innerHTML += `
+                    <tr>
+                        <td title="${log.date}">${shortDate}</td>
+                        <td>฿${log.thb.toLocaleString()}</td>
+                        <td>${log.btc.toFixed(4)}</td>
+                        <td class="${pnl >= 0 ? 'up' : 'down'}">
+                            ${pnl >= 0 ? '+' : ''}${pnl.toLocaleString(undefined, {maximumFractionDigits:0})} 
+                        </td>
+                        <td><span class="btn-del" onclick="deleteLog(${log.id})">ลบ</span></td>
+                    </tr>
+                `;
+            });
+
+            for (const month in monthlyData) {
+                monthlyBody.innerHTML += `
+                    <tr>
+                        <td><strong>${month}</strong></td>
+                        <td>฿${monthlyData[month].thb.toLocaleString()}</td>
+                        <td>${monthlyData[month].btc.toFixed(6)} BTC</td>
+                    </tr>
+                `;
+            }
+
+            const totalCurrentVal = totalBTC * currentBTCPrice;
+            const totalPNL = totalCurrentVal - totalInvested;
+            
+            document.getElementById('total-thb').innerText = `฿${totalInvested.toLocaleString()}`;
+            document.getElementById('total-current-val').innerText = `฿${totalCurrentVal.toLocaleString(undefined, {maximumFractionDigits:0})}`;
+            
+            const pnlEl = document.getElementById('total-pl');
+            pnlEl.innerText = `${totalPNL >= 0 ? '+' : ''}฿${totalPNL.toLocaleString(undefined, {maximumFractionDigits:0})}`;
+            pnlEl.className = totalPNL >= 0 ? 'up' : 'down';
+            document.getElementById('overall-pl-card').style.borderBottomColor = totalPNL >= 0 ? '#22c55e' : '#ff4444';
+        }
+
+        document.getElementById('log-date').valueAsDate = new Date();
+        fetchBTCPrice();
+        setInterval(fetchBTCPrice, 15000);
+        // ตรวจสอบว่าได้ Login มาหรือยัง 
+if (sessionStorage.getItem("isLoggedIn") !== "true") {
+    // ถ้ายังไม่ได้ Login ให้เด้งกลับไปหน้า login.html 
+    window.location.href = "login.html";
+}
+
+// ฟังก์ชันออกจากระบบ
+function logout() {
+    sessionStorage.removeItem("isLoggedIn");
+    window.location.href = "login.html";
+}
+    </script>
+</body>
+</html>
+
